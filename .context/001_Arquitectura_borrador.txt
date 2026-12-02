@@ -1,0 +1,27 @@
+┌─────────────────────────────────────────────────────────────┐
+│  WORDPRESS (Hostinger)  ·  Elementor Pro  ·  Páginas públicas │
+│  - Landing, precios, blog, checkout de compra de horas        │
+│  - Shortcodes que incrustan las apps React                    │
+└───────────────┬─────────────────────────────────────────────┘
+                │  REST API (JSON)  ·  JWT / Nonce WP
+┌───────────────▼─────────────────────────────────────────────┐
+│  BACKEND LÓGICO (plugin WP propio "balsas-core")              │
+│  - Custom Post Types / tablas propias (no CPT para reservas)  │
+│  - Endpoints REST: /reservas, /saldo, /consultorios, /admin   │
+│  - Motor de disponibilidad + bloqueo transaccional            │
+│  - Cron WP: consumo de saldo a T-24h, recordatorios, expiración│
+│  - Integración Google Calendar (OAuth2 por consultorio)       │
+│  - Pasarela de pago (MercadoPago / Stripe / transferencia)    │
+└───────────────┬─────────────────────────────────────────────┘
+                │
+┌───────────────▼─────────────────────────────────────────────┐
+│  BASE DE DATOS MySQL (Hostinger)                              │
+│  Tablas propias, no wp_posts, para reservas y saldos          │
+└───────────────┬─────────────────────────────────────────────┘
+                │
+┌───────────────▼─────────────────────────────────────────────┐
+│  APPS REACT (una por rol) incrustadas por shortcode           │
+│  1. App Usuario: agenda, saldo, reservar, renovar             │
+│  2. App Admin: dashboard, métricas, bloqueos masivos          │
+│  3. (Futuro) App Público: cotizador / disponibilidad          │
+└─────────────────────────────────────────────────────────────┘
