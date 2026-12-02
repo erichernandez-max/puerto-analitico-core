@@ -76,38 +76,67 @@ export const Header: React.FC = () => {
               </Badge>
             )}
 
-            {/* Saldo de horas card con desglose por tipo */}
+            {/* Saldo de horas card con etiquetas separadas por tipo */}
             <div className="flex items-center bg-slate-900 dark:bg-neutral-800 text-white px-2.5 sm:px-3 py-1.5 rounded-xl text-xs">
               <Clock className="w-3.5 h-3.5 text-emerald-400 mr-1.5 flex-shrink-0" />
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-bold text-emerald-300">{totalHoras} hrs</span>
-                {saldos?.por_tipo && (
-                  <div className="hidden sm:flex items-center gap-1 text-[10px] font-semibold">
-                    {(saldos.por_tipo.hora_suelta ?? 0) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        Sueltas: {saldos.por_tipo.hora_suelta}h
+              <div className="flex items-center gap-1.5 flex-wrap text-xs font-semibold">
+                {(() => {
+                  const pt = saldos?.por_tipo;
+                  const sueltas = pt?.hora_suelta ?? 0;
+                  const bloques = pt?.bloque ?? 0;
+                  const turno = pt?.turno ?? 0;
+                  const completo = pt?.consultorio_completo ?? 0;
+                  const tienePorTipo = sueltas > 0 || bloques > 0 || turno > 0 || completo > 0;
+
+                  const getVenceDia = (tipoProd: string) => {
+                    const pkg = (saldos?.saldos ?? []).find(
+                      (s) => s.producto_tipo === tipoProd && s.horas_disponibles > 0
+                    );
+                    if (!pkg?.fecha_vencimiento) return 'Dom';
+                    try {
+                      const d = new Date(pkg.fecha_vencimiento.replace(' ', 'T'));
+                      return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][d.getDay()] || 'Dom';
+                    } catch {
+                      return 'Dom';
+                    }
+                  };
+
+                  if (!tienePorTipo) {
+                    return (
+                      <span className="text-slate-300">
+                        {totalHoras > 0 ? `${totalHoras}h disponibles` : 'Sin saldo'}
                       </span>
-                    )}
-                    {(saldos.por_tipo.bloque ?? 0) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                        Bloques: {saldos.por_tipo.bloque}h
-                      </span>
-                    )}
-                    {(saldos.por_tipo.turno ?? 0) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30">
-                        Medio Turno: {saldos.por_tipo.turno}h/sem
-                      </span>
-                    )}
-                    {(saldos.por_tipo.consultorio_completo ?? 0) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                        Completo: {saldos.por_tipo.consultorio_completo}h/sem
-                      </span>
-                    )}
-                  </div>
-                )}
+                    );
+                  }
+
+                  return (
+                    <>
+                      {sueltas > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          Sueltas: {sueltas}h
+                        </span>
+                      )}
+                      {bloques > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                          Bloques: {bloques}h
+                        </span>
+                      )}
+                      {turno > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30">
+                          Turno: {turno}h (vence {getVenceDia('turno')})
+                        </span>
+                      )}
+                      {completo > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                          Completo: {completo}h (vence {getVenceDia('consultorio_completo')})
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
               {fechaVencimiento && (
-                <span className="hidden lg:inline ml-2 pl-2 border-l border-slate-700 dark:border-neutral-700 text-[10px] text-slate-400">
+                <span className="hidden xl:inline ml-2 pl-2 border-l border-slate-700 dark:border-neutral-700 text-[10px] text-slate-400">
                   {fechaVencimiento}
                 </span>
               )}

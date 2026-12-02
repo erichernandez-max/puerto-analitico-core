@@ -47,6 +47,12 @@ describe('UI Components', () => {
         horas_consumidas: 0,
         horas_disponibles: 15,
         fecha_vencimiento: '2027-05-13',
+        por_tipo: {
+          hora_suelta: 5,
+          bloque: 10,
+          turno: 0,
+          consultorio_completo: 0,
+        },
         saldos: [],
         resumen: { total_horas_disponibles: 15, paquetes_vigentes_cantidad: 1 },
       },
@@ -54,7 +60,8 @@ describe('UI Components', () => {
 
     render(<Header />);
     expect(screen.getByText('Dra. Elena Silva')).toBeInTheDocument();
-    expect(screen.getByText('15 hrs')).toBeInTheDocument();
+    expect(screen.getByText('Sueltas: 5h')).toBeInTheDocument();
+    expect(screen.getByText('Bloques: 10h')).toBeInTheDocument();
   });
 
   it('ConsultoriosSelector renderiza los consultorios disponibles', () => {

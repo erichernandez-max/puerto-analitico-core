@@ -18,11 +18,23 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const usaPaquetes = (tipo === 'compra' || tipo === 'ajuste_admin') && (tipoCredito === 'turno' || tipoCredito === 'consultorio_completo');
+  const horasPorPaquete = tipoCredito === 'turno' ? 36 : tipoCredito === 'consultorio_completo' ? 72 : 1;
+
+  const handleTipoCreditoChange = (nuevoTipo: typeof tipoCredito) => {
+    setTipoCredito(nuevoTipo);
+    if (nuevoTipo === 'turno' || nuevoTipo === 'consultorio_completo') {
+      setHoras('1');
+    } else if (horas === '1' && (tipoCredito === 'turno' || tipoCredito === 'consultorio_completo')) {
+      setHoras('');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const horasNum = parseFloat(horas);
-    if (isNaN(horasNum) || horasNum <= 0) {
-      setError('Las horas deben ser un número positivo.');
+    const valorNum = parseFloat(horas);
+    if (isNaN(valorNum) || valorNum <= 0) {
+      setError(usaPaquetes ? 'La cantidad de paquetes debe ser un número positivo.' : 'Las horas deben ser un número positivo.');
       return;
     }
     if (!motivo.trim()) {
@@ -30,11 +42,13 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
       return;
     }
 
+    const horasFinales = usaPaquetes ? Math.round(valorNum * horasPorPaquete * 100) / 100 : valorNum;
+
     try {
       setIsSubmitting(true);
       setError(null);
       await ajustarSaldo(usuario.id, {
-        horas: horasNum,
+        horas: horasFinales,
         tipo,
         motivo: motivo.trim(),
         tipo_credito: tipo === 'compra' || tipo === 'ajuste_admin' ? tipoCredito : undefined,
@@ -77,23 +91,34 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
           <div className="bg-slate-50 dark:bg-neutral-800/60 rounded-xl p-3 border border-slate-200 dark:border-neutral-700">
             <p className="text-sm font-semibold text-slate-800 dark:text-neutral-100">{usuario.nombre}</p>
             <p className="text-xs text-slate-500 dark:text-neutral-400">{usuario.email}</p>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1">
-              Saldo actual: <span className="font-bold text-emerald-600 dark:text-emerald-400">{usuario.saldo_disponible}h</span>
-            </p>
             {usuario.saldo_por_tipo && (
               <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-semibold">
-                <span className="px-1.5 py-0.5 rounded bg-amber-100/70 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300">
-                  Sueltas: {usuario.saldo_por_tipo.hora_suelta ?? 0}h
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-purple-100/70 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300">
-                  Bloques: {usuario.saldo_por_tipo.bloque ?? 0}h
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-orange-100/70 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300">
-                  Turno: {usuario.saldo_por_tipo.turno ?? 0}h
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-rose-100/70 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300">
-                  Completo: {usuario.saldo_por_tipo.consultorio_completo ?? 0}h
-                </span>
+                {(usuario.saldo_por_tipo.hora_suelta ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
+                    {usuario.saldo_por_tipo.hora_suelta}h Sueltas
+                  </span>
+                )}
+                {(usuario.saldo_por_tipo.bloque ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-100/80 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300">
+                    {usuario.saldo_por_tipo.bloque}h Bloque
+                  </span>
+                )}
+                {(usuario.saldo_por_tipo.turno ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-orange-100/80 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300">
+                    {usuario.saldo_por_tipo.turno}h Turno
+                  </span>
+                )}
+                {(usuario.saldo_por_tipo.consultorio_completo ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-100/80 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300">
+                    {usuario.saldo_por_tipo.consultorio_completo}h Completo
+                  </span>
+                )}
+                {(usuario.saldo_por_tipo.hora_suelta ?? 0) === 0 &&
+                  (usuario.saldo_por_tipo.bloque ?? 0) === 0 &&
+                  (usuario.saldo_por_tipo.turno ?? 0) === 0 &&
+                  (usuario.saldo_por_tipo.consultorio_completo ?? 0) === 0 && (
+                    <span className="text-slate-400 dark:text-neutral-500">Sin créditos vigentes</span>
+                  )}
               </div>
             )}
           </div>
@@ -120,7 +145,7 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
               </label>
               <select
                 value={tipoCredito}
-                onChange={(e) => setTipoCredito(e.target.value as typeof tipoCredito)}
+                onChange={(e) => handleTipoCreditoChange(e.target.value as typeof tipoCredito)}
                 className="w-full px-3 py-2 text-xs min-h-[44px] border border-slate-200 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-800 text-slate-800 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="hora_suelta">Horas Sueltas (reservas por hora • 6 meses)</option>
@@ -131,19 +156,30 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
             </div>
           )}
 
-          {/* Horas */}
+          {/* Horas o Paquetes */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">Horas</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+              {tipoCredito === 'turno' && (tipo === 'compra' || tipo === 'ajuste_admin')
+                ? 'Cantidad de paquetes (1 = 36h)'
+                : tipoCredito === 'consultorio_completo' && (tipo === 'compra' || tipo === 'ajuste_admin')
+                ? 'Cantidad de paquetes (1 = 72h)'
+                : 'Horas'}
+            </label>
             <input
               type="number"
-              step="0.5"
-              min="0.5"
+              step={usaPaquetes ? '1' : '0.5'}
+              min={usaPaquetes ? '1' : '0.5'}
               value={horas}
               onChange={(e) => setHoras(e.target.value)}
-              placeholder="Ej: 10"
+              placeholder={usaPaquetes ? '1' : 'Ej: 10'}
               className="w-full px-3 py-2 text-xs min-h-[44px] border border-slate-200 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-800 text-slate-800 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               required
             />
+            {usaPaquetes && parseFloat(horas) > 0 && (
+              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 mt-1.5">
+                Se acreditarán <strong>{Math.round(parseFloat(horas) * horasPorPaquete * 100) / 100} horas</strong> ({tipoCredito === 'turno' ? 'Medio Turno' : 'Consultorio Completo'} • caduca semanalmente).
+              </p>
+            )}
           </div>
 
           {/* Motivo */}
