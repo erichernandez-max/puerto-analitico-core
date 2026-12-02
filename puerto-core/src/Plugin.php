@@ -15,6 +15,8 @@ use PuertoCore\Rest\AuthController;
 use PuertoCore\Rest\ConsultoriosController;
 use PuertoCore\Rest\DisponibilidadController;
 use PuertoCore\Rest\MeController;
+use PuertoCore\Rest\PagosController;
+use PuertoCore\Rest\PermisosController;
 use PuertoCore\Rest\ProductosController;
 use PuertoCore\Rest\ReservasController;
 use PuertoCore\Rest\SoporteController;
@@ -69,6 +71,8 @@ final class Plugin
             new ProductosController(),
             new MeController(),
             new ReservasController(),
+            new PermisosController(),
+            new PagosController(),
             new SoporteController(),
             new AdminController(),
         ];

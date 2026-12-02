@@ -37,6 +37,8 @@ class Migrator
         $tablaMovimientos      = $wpdb->prefix . Constants::TABLE_MOVIMIENTOS;
         $tablaReglas           = $wpdb->prefix . Constants::TABLE_REGLAS;
         $tablaBloqueos         = $wpdb->prefix . Constants::TABLE_BLOQUEOS;
+        $tablaPagos            = $wpdb->prefix . Constants::TABLE_PAGOS;
+        $tablaPermisos         = $wpdb->prefix . Constants::TABLE_PERMISOS_RESERVA;
 
         // 1. Tabla consultorios (F2: 74h físicas, 2h mantenimiento, 72h vendibles)
         $sqlConsultorios = "CREATE TABLE {$tablaConsultorios} (
@@ -87,6 +89,7 @@ user_id bigint(20) unsigned NOT NULL,
 producto_id bigint(20) unsigned NOT NULL,
 horas_compradas decimal(6,2) NOT NULL default 0.00,
 horas_consumidas decimal(6,2) NOT NULL default 0.00,
+horas_apartadas decimal(6,2) NOT NULL default 0.00,
 fecha_compra datetime NOT NULL,
 fecha_vencimiento datetime NOT NULL,
 estado enum('vigente','agotado','vencido') NOT NULL default 'vigente',
@@ -105,7 +108,7 @@ consultorio_id bigint(20) unsigned NOT NULL,
 fecha_inicio datetime NOT NULL,
 fecha_fin datetime NOT NULL,
 tipo enum('hora','bloque','turno','completo') NOT NULL,
-estado enum('pendiente_pago','confirmada','consumida','cancelada','no_show','liberada') NOT NULL default 'pendiente_pago',
+estado enum('pendiente_pago','confirmada','consumida','cancelada','no_show','liberada','prebloqueado') NOT NULL default 'pendiente_pago',
 saldo_id bigint(20) unsigned default NULL,
 consumida_en datetime default NULL,
 google_event_id varchar(255) default NULL,
@@ -158,6 +161,49 @@ KEY consultorio_fechas (consultorio_id, fecha_inicio, fecha_fin),
 KEY recurrente_motivo (recurrente, motivo)
 ) {$charsetCollate};";
 
+        // 9. Tabla pagos (F7.3 transferencia manual, F7.4 Stripe Checkout, F7.5 suscripciones)
+        $sqlPagos = "CREATE TABLE {$tablaPagos} (
+id bigint(20) unsigned NOT NULL auto_increment,
+user_id bigint(20) unsigned NOT NULL,
+producto_id bigint(20) unsigned NOT NULL,
+cantidad int(11) NOT NULL default 1,
+monto decimal(10,2) NOT NULL default 0.00,
+metodo enum('transferencia','stripe','suscripcion','manual_admin') NOT NULL default 'transferencia',
+estado enum('pendiente','aprobado','rechazado') NOT NULL default 'pendiente',
+comprobante_url varchar(500) default NULL,
+referencia varchar(255) default NULL,
+stripe_session_id varchar(255) default NULL,
+notas_usuario text default NULL,
+admin_user_id bigint(20) unsigned default NULL,
+admin_notas text default NULL,
+saldo_id bigint(20) unsigned default NULL,
+created_at datetime NOT NULL default CURRENT_TIMESTAMP,
+updated_at datetime NOT NULL default CURRENT_TIMESTAMP,
+PRIMARY KEY  (id),
+KEY user_estado (user_id, estado),
+KEY estado (estado),
+KEY stripe_session_id (stripe_session_id)
+) {$charsetCollate};";
+
+        // 10. Tabla solicitudes de permiso <24h (F7.1)
+        $sqlPermisos = "CREATE TABLE {$tablaPermisos} (
+id bigint(20) unsigned NOT NULL auto_increment,
+user_id bigint(20) unsigned NOT NULL,
+consultorio_id bigint(20) unsigned NOT NULL,
+fecha_inicio datetime NOT NULL,
+fecha_fin datetime NOT NULL,
+tipo enum('hora','bloque','turno','completo') NOT NULL default 'hora',
+motivo text default NULL,
+estado enum('pendiente','aprobada','rechazada','usada') NOT NULL default 'pendiente',
+admin_user_id bigint(20) unsigned default NULL,
+admin_notas text default NULL,
+created_at datetime NOT NULL default CURRENT_TIMESTAMP,
+updated_at datetime NOT NULL default CURRENT_TIMESTAMP,
+PRIMARY KEY  (id),
+KEY user_estado (user_id, estado),
+KEY estado_fecha (estado, fecha_inicio)
+) {$charsetCollate};";
+
         if (function_exists('dbDelta')) {
             dbDelta($sqlConsultorios);
             dbDelta($sqlProductos);
@@ -167,6 +213,8 @@ KEY recurrente_motivo (recurrente, motivo)
             dbDelta($sqlMovimientos);
             dbDelta($sqlReglas);
             dbDelta($sqlBloqueos);
+            dbDelta($sqlPagos);
+            dbDelta($sqlPermisos);
         }
 
         // Migración incremental para tablas existentes en F1
@@ -190,6 +238,13 @@ KEY recurrente_motivo (recurrente, motivo)
 
         $tablaConsultorios = $wpdb->prefix . Constants::TABLE_CONSULTORIOS;
         $tablaReservas     = $wpdb->prefix . Constants::TABLE_RESERVAS;
+        $tablaSaldos       = $wpdb->prefix . Constants::TABLE_SALDOS;
+
+        // 0. Columna horas_apartadas en puerto_saldos
+        $colApartadas = $wpdb->get_results("SHOW COLUMNS FROM {$tablaSaldos} LIKE 'horas_apartadas'");
+        if (empty($colApartadas)) {
+            $wpdb->query("ALTER TABLE {$tablaSaldos} ADD COLUMN horas_apartadas decimal(6,2) NOT NULL default 0.00 AFTER horas_consumidas");
+        }
 
         // 1. Columnas en puerto_consultorios
         $colFisica = $wpdb->get_results("SHOW COLUMNS FROM {$tablaConsultorios} LIKE 'capacidad_fisica_semanal_horas'");
@@ -214,6 +269,15 @@ KEY recurrente_motivo (recurrente, motivo)
             $tipoSerie = strtolower((string) ($colSerie[0]->Type ?? $colSerie[0]->type ?? ''));
             if (str_starts_with($tipoSerie, 'bigint')) {
                 $wpdb->query("ALTER TABLE {$tablaReservas} MODIFY COLUMN serie_id varchar(36) default NULL");
+            }
+        }
+
+        // 4. Asegurar estado 'prebloqueado' en puerto_reservas.estado
+        $colEstado = $wpdb->get_results("SHOW COLUMNS FROM {$tablaReservas} LIKE 'estado'");
+        if (!empty($colEstado)) {
+            $tipoEstado = strtolower((string) ($colEstado[0]->Type ?? $colEstado[0]->type ?? ''));
+            if ($tipoEstado !== '' && !str_contains($tipoEstado, 'prebloqueado')) {
+                $wpdb->query("ALTER TABLE {$tablaReservas} MODIFY COLUMN estado enum('pendiente_pago','confirmada','consumida','cancelada','no_show','liberada','prebloqueado') NOT NULL default 'pendiente_pago'");
             }
         }
     }

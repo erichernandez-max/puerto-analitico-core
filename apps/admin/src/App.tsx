@@ -7,6 +7,7 @@ import { Dashboard } from './components/dashboard/Dashboard';
 import { UsuariosPage } from './components/usuarios/UsuariosPage';
 import { BloqueosPage } from './components/bloqueos/BloqueosPage';
 import { ReservasPage } from './components/reservas/ReservasPage';
+import { PagosYPermisosPage } from './components/pagos/PagosYPermisosPage';
 import { ConfiguracionPage } from './components/configuracion/ConfiguracionPage';
 import { AccessDenied } from './components/common/AccessDenied';
 
@@ -28,6 +29,7 @@ export const App: React.FC = () => {
           {activeTab === 'usuarios' && <UsuariosPage />}
           {activeTab === 'bloqueos' && <BloqueosPage />}
           {activeTab === 'reservas' && <ReservasPage />}
+          {activeTab === 'pagos' && <PagosYPermisosPage />}
           {activeTab === 'configuracion' && <ConfiguracionPage />}
         </main>
         <footer className="hidden md:block border-t border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 py-3 text-center text-xs text-slate-500 dark:text-neutral-400">

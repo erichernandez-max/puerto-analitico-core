@@ -24,6 +24,8 @@ final class Constants
     public const TABLE_MOVIMIENTOS      = 'puerto_movimientos';
     public const TABLE_REGLAS           = 'puerto_reglas';
     public const TABLE_BLOQUEOS         = 'puerto_bloqueos';
+    public const TABLE_PAGOS            = 'puerto_pagos';
+    public const TABLE_PERMISOS_RESERVA = 'puerto_solicitudes_permiso';
 
     // Roles y capacidades
     public const ROLE_PACIENTE          = 'puerto_paciente';
@@ -31,11 +33,12 @@ final class Constants
 
     // Versión de base de datos para migraciones
     public const DB_VERSION_OPTION      = 'puerto_core_db_version';
-    public const DB_VERSION             = '1.1.0';
+    public const DB_VERSION             = '1.2.0';
 
     // Crons de WordPress
-    public const CRON_HOOK_CONSUMO_SALDO    = 'puerto_consumo_saldo';
+    public const CRON_HOOK_CONSUMO_SALDO     = 'puerto_consumo_saldo';
     public const CRON_HOOK_EXPIRACION_SALDOS = 'puerto_expiracion_saldos';
+    public const CRON_HOOK_RESPALDO_SEMANAL  = 'puerto_respaldo_semanal';
 
     // REST API
     public const REST_NAMESPACE         = 'puerto/v1';

@@ -76,6 +76,7 @@ export const WeeklyCalendar: React.FC = () => {
     tipoReserva,
     esRecurrente,
     semanasRecurrente,
+    esIndefinida,
     vistaModo,
     fechaDiaSeleccionado,
     setVistaModo,
@@ -87,6 +88,7 @@ export const WeeklyCalendar: React.FC = () => {
     setTipoReserva,
     setEsRecurrente,
     setSemanasRecurrente,
+    setEsIndefinida,
     isLoading,
   } = useDisponibilidadStore();
 
@@ -119,16 +121,17 @@ export const WeeklyCalendar: React.FC = () => {
   }, [vistaModo, fechaDiaSeleccionado, consultorios]);
 
   return (
-    <div className="bg-white dark:bg-neutral-900 rounded-2xl p-3.5 sm:p-5 border border-slate-200 dark:border-neutral-800 shadow-xs space-y-4 transition-colors">
-      {/* Selector de Modo de Visualización (Google/Apple Calendar style) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-neutral-800">
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-neutral-800 rounded-xl gap-1 w-full sm:w-auto">
+    <div className="bg-white dark:bg-neutral-900 rounded-2xl p-3.5 sm:p-5 border border-slate-200 dark:border-neutral-800 space-y-4 transition-colors">
+      {/* Selector de Modo de Visualización centrado + Toggle Recurrente */}
+      <div className="flex flex-col sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center gap-3 pb-3 border-b border-slate-100 dark:border-neutral-800">
+        <div className="hidden sm:block" />
+        <div className="flex items-center justify-center p-1 bg-slate-100 dark:bg-neutral-800 rounded-xl gap-1 w-full sm:w-auto mx-auto">
           <button
             type="button"
             onClick={() => setVistaModo('semana')}
-            className={`flex-1 sm:flex-none min-h-[44px] flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+            className={`flex-1 sm:flex-none min-h-[44px] flex items-center justify-center gap-1.5 px-4 rounded-lg text-xs font-semibold transition-all duration-150 ${
               vistaModo === 'semana'
-                ? 'bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 shadow-xs'
+                ? 'bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100'
                 : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
             }`}
           >
@@ -138,9 +141,9 @@ export const WeeklyCalendar: React.FC = () => {
           <button
             type="button"
             onClick={() => setVistaModo('dia')}
-            className={`flex-1 sm:flex-none min-h-[44px] flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+            className={`flex-1 sm:flex-none min-h-[44px] flex items-center justify-center gap-1.5 px-4 rounded-lg text-xs font-semibold transition-all duration-150 ${
               vistaModo === 'dia'
-                ? 'bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100 shadow-xs'
+                ? 'bg-white dark:bg-neutral-900 text-slate-900 dark:text-neutral-100'
                 : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-neutral-200'
             }`}
           >
@@ -150,7 +153,8 @@ export const WeeklyCalendar: React.FC = () => {
         </div>
 
         {/* Toggle Recurrente */}
-        <div className="flex items-center space-x-2 bg-slate-50 dark:bg-neutral-800/60 border border-slate-200 dark:border-neutral-700/60 px-3 py-1.5 rounded-xl min-h-[48px]">
+        <div className="flex items-center justify-center sm:justify-end">
+          <div className="flex items-center space-x-2 bg-slate-50 dark:bg-neutral-800/60 border border-slate-200 dark:border-neutral-700/60 px-3 py-1.5 rounded-xl min-h-[48px]">
           <label className="flex items-center space-x-2 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -166,8 +170,15 @@ export const WeeklyCalendar: React.FC = () => {
 
           {esRecurrente && (
             <select
-              value={semanasRecurrente}
-              onChange={(e) => setSemanasRecurrente(Number(e.target.value))}
+              value={esIndefinida ? 'indefinido' : semanasRecurrente}
+              onChange={(e) => {
+                if (e.target.value === 'indefinido') {
+                  setEsIndefinida(true);
+                } else {
+                  setEsIndefinida(false);
+                  setSemanasRecurrente(Number(e.target.value));
+                }
+              }}
               className="bg-white dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 text-slate-800 dark:text-neutral-200 text-xs rounded-lg px-2 min-h-[38px] focus:outline-none focus:ring-2 focus:ring-slate-900 font-semibold"
             >
               <option value={4}>4 semanas</option>
@@ -176,10 +187,18 @@ export const WeeklyCalendar: React.FC = () => {
               <option value={16}>16 semanas</option>
               <option value={20}>20 semanas</option>
               <option value={24}>24 semanas</option>
+              <option value="indefinido">Repetir hasta nuevo aviso</option>
             </select>
           )}
+          </div>
         </div>
       </div>
+
+      {esRecurrente && esIndefinida && (
+        <div className="p-2.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 rounded-xl text-[11px] text-blue-900 dark:text-blue-200">
+          <strong>Serie indefinida:</strong> Se reservarán las sesiones dentro del horizonte de 3 meses y las semanas colindantes quedarán <strong>prebloqueadas</strong> (aseguradas si renuevas tu pago al menos 4 semanas antes).
+        </div>
+      )}
 
       {/* Controles de semana y navegación */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Users, CalendarOff, CalendarDays, Settings } from 'lucide-react';
+import { LayoutDashboard, Users, CalendarOff, CalendarDays, CreditCard, Settings } from 'lucide-react';
 import { useAdminStore } from '../../store/useAdminStore';
 import clsx from 'clsx';
 
@@ -8,6 +8,7 @@ const navItems = [
   { id: 'usuarios' as const, label: 'Usuarios', icon: Users },
   { id: 'bloqueos' as const, label: 'Bloqueos', icon: CalendarOff },
   { id: 'reservas' as const, label: 'Reservas', icon: CalendarDays },
+  { id: 'pagos' as const, label: 'Pagos y Permisos', icon: CreditCard },
   { id: 'configuracion' as const, label: 'Configuración', icon: Settings },
 ];
 

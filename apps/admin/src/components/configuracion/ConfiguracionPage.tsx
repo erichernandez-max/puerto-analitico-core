@@ -22,6 +22,14 @@ interface ReglasFormState {
   horario_sab_inicio: string;
   horario_sab_fin: string;
   domingo_cerrado: string;
+  banco_nombre: string;
+  banco_titular: string;
+  banco_clabe: string;
+  stripe_enabled: string;
+  stripe_publishable_key: string;
+  stripe_secret_key: string;
+  stripe_webhook_secret: string;
+  gdrive_webhook_url: string;
   [key: string]: string;
 }
 
@@ -36,6 +44,14 @@ const defaultState: ReglasFormState = {
   horario_sab_inicio: '08:00',
   horario_sab_fin: '17:00',
   domingo_cerrado: '1',
+  banco_nombre: '',
+  banco_titular: 'Puerto Analítico',
+  banco_clabe: '',
+  stripe_enabled: '0',
+  stripe_publishable_key: '',
+  stripe_secret_key: '',
+  stripe_webhook_secret: '',
+  gdrive_webhook_url: '',
 };
 
 export const ConfiguracionPage: React.FC = () => {
@@ -331,6 +347,110 @@ export const ConfiguracionPage: React.FC = () => {
               <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1">
                 Todas las validaciones de slot, cálculos de antelación y recordatorios se basan en esta zona horaria.
               </p>
+            </div>
+          </div>
+
+          {/* Tarjeta 4: Pasarela de Pagos (F7.3 / F7.4) y Respaldo (F7.2) */}
+          <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 shadow-xs p-5 sm:p-6 space-y-4 transition-colors">
+            <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-neutral-800">
+              <Sliders className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">
+                Pasarela de Pagos y Respaldos (F7)
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  Banco (Transferencias)
+                </label>
+                <input
+                  type="text"
+                  value={form.banco_nombre || ''}
+                  onChange={(e) => handleChange('banco_nombre', e.target.value)}
+                  placeholder="Ej. BBVA / Nu"
+                  className="w-full px-3.5 py-2 text-sm min-h-[44px] rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  Titular de la Cuenta
+                </label>
+                <input
+                  type="text"
+                  value={form.banco_titular || ''}
+                  onChange={(e) => handleChange('banco_titular', e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm min-h-[44px] rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  CLABE Interbancaria
+                </label>
+                <input
+                  type="text"
+                  value={form.banco_clabe || ''}
+                  onChange={(e) => handleChange('banco_clabe', e.target.value)}
+                  placeholder="18 dígitos"
+                  className="w-full px-3.5 py-2 text-sm min-h-[44px] rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-neutral-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-neutral-100">Habilitar Stripe Checkout (Tarjeta y Suscripciones)</p>
+                  <p className="text-xs text-slate-500 dark:text-neutral-400">Permite pagar paquetes con tarjeta o suscripción mensual.</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.stripe_enabled === '1'}
+                    onChange={(e) => handleChange('stripe_enabled', e.target.checked ? '1' : '0')}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-200 dark:bg-neutral-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                    Stripe Secret Key (sk_live_... / sk_test_...)
+                  </label>
+                  <input
+                    type="password"
+                    value={form.stripe_secret_key || ''}
+                    onChange={(e) => handleChange('stripe_secret_key', e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm min-h-[44px] rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                    Stripe Webhook Secret (whsec_...)
+                  </label>
+                  <input
+                    type="password"
+                    value={form.stripe_webhook_secret || ''}
+                    onChange={(e) => handleChange('stripe_webhook_secret', e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm min-h-[44px] rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  Webhook URL para Respaldo Semanal a Google Drive (opcional)
+                </label>
+                <input
+                  type="url"
+                  value={form.gdrive_webhook_url || ''}
+                  onChange={(e) => handleChange('gdrive_webhook_url', e.target.value)}
+                  placeholder="https://script.google.com/macros/s/..."
+                  className="w-full px-3.5 py-2 text-sm min-h-[44px] rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                />
+              </div>
             </div>
           </div>
 

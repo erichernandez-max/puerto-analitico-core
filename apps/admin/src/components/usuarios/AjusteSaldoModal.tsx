@@ -12,6 +12,7 @@ interface Props {
 export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess }) => {
   const [horas, setHoras] = useState('');
   const [tipo, setTipo] = useState<'compra' | 'ajuste_admin' | 'devolucion'>('compra');
+  const [tipoCredito, setTipoCredito] = useState<'hora_suelta' | 'bloque' | 'turno' | 'consultorio_completo'>('hora_suelta');
   const [motivo, setMotivo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
         horas: horasNum,
         tipo,
         motivo: motivo.trim(),
+        tipo_credito: tipo === 'compra' || tipo === 'ajuste_admin' ? tipoCredito : undefined,
       });
       setSuccess(true);
       setTimeout(() => {
@@ -78,6 +80,22 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1">
               Saldo actual: <span className="font-bold text-emerald-600 dark:text-emerald-400">{usuario.saldo_disponible}h</span>
             </p>
+            {usuario.saldo_por_tipo && (
+              <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-amber-100/70 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300">
+                  Sueltas: {usuario.saldo_por_tipo.hora_suelta ?? 0}h
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-purple-100/70 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300">
+                  Bloques: {usuario.saldo_por_tipo.bloque ?? 0}h
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-orange-100/70 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300">
+                  Turno: {usuario.saldo_por_tipo.turno ?? 0}h
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-rose-100/70 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300">
+                  Completo: {usuario.saldo_por_tipo.consultorio_completo ?? 0}h
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Tipo */}
@@ -93,6 +111,25 @@ export const AjusteSaldoModal: React.FC<Props> = ({ usuario, onClose, onSuccess 
               <option value="devolucion">Devolución</option>
             </select>
           </div>
+
+          {/* Tipo de crédito */}
+          {(tipo === 'compra' || tipo === 'ajuste_admin') && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                Modalidad / Tipo de crédito
+              </label>
+              <select
+                value={tipoCredito}
+                onChange={(e) => setTipoCredito(e.target.value as typeof tipoCredito)}
+                className="w-full px-3 py-2 text-xs min-h-[44px] border border-slate-200 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-800 text-slate-800 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              >
+                <option value="hora_suelta">Horas Sueltas (reservas por hora • 6 meses)</option>
+                <option value="bloque">Bloque (3h+ consecutivas • 6 meses)</option>
+                <option value="turno">Medio Turno (1 paq = 36h/semana • caduca semanalmente)</option>
+                <option value="consultorio_completo">Consultorio Completo (1 paq = 72h/semana • caduca semanalmente)</option>
+              </select>
+            </div>
+          )}
 
           {/* Horas */}
           <div>

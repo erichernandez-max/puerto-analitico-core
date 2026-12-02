@@ -1,5 +1,5 @@
 export type TipoReserva = 'hora' | 'bloque' | 'turno' | 'completo';
-export type EstadoReserva = 'pendiente_pago' | 'confirmada' | 'consumida' | 'cancelada' | 'no_show' | 'liberada';
+export type EstadoReserva = 'pendiente_pago' | 'confirmada' | 'consumida' | 'cancelada' | 'no_show' | 'liberada' | 'prebloqueado';
 
 export interface ReservaConsultorioInfo {
   id: number;
@@ -32,6 +32,8 @@ export interface CrearReservaPayload {
   saldo_id?: number;
   es_recurrente?: boolean;
   semanas?: number;
+  es_indefinida?: boolean;
+  permitir_sin_saldo?: boolean;
 }
 
 export interface ReagendarReservaPayload {

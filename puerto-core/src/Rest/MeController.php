@@ -172,50 +172,15 @@ class MeController extends RestController
     }
 
     /**
-     * Obtiene el saldo del usuario actual: compradas, apartadas, consumidas, disponibles y vencimiento.
+     * Obtiene el saldo del usuario actual: compradas, apartadas, consumidas, disponibles,
+     * desglose por tipo de producto y paquetes activos.
      */
     public function getSaldos(WP_REST_Request $request): WP_REST_Response
     {
-        global $wpdb;
-
         $userId = get_current_user_id();
-        $tablaSaldos = $wpdb->prefix . Constants::TABLE_SALDOS;
+        $datos = \PuertoCore\Services\SaldoManager::getSaldosDetallados($userId);
 
-        $query = $wpdb->prepare(
-            "SELECT horas_compradas, horas_consumidas, horas_apartadas, fecha_vencimiento
-             FROM {$tablaSaldos}
-             WHERE user_id = %d 
-               AND estado = 'vigente'
-               AND fecha_vencimiento >= NOW()
-             ORDER BY fecha_vencimiento DESC",
-            $userId
-        );
-
-        $saldos = $wpdb->get_results($query, ARRAY_A);
-
-        $horasCompradas   = 0.00;
-        $horasApartadas   = 0.00;
-        $horasConsumidas  = 0.00;
-        $fechaVencimiento = null;
-
-        if (!empty($saldos)) {
-            foreach ($saldos as $fila) {
-                $horasCompradas   += (float) ($fila['horas_compradas'] ?? 0.0);
-                $horasApartadas   += (float) ($fila['horas_apartadas'] ?? 0.0);
-                $horasConsumidas  += (float) ($fila['horas_consumidas'] ?? 0.0);
-            }
-            $fechaVencimiento = substr((string) $saldos[0]['fecha_vencimiento'], 0, 10);
-        }
-
-        $horasDisponibles = max(0.00, round($horasCompradas - $horasConsumidas - $horasApartadas, 2));
-
-        return $this->success([
-            'horas_compradas'   => round($horasCompradas, 2),
-            'horas_apartadas'   => round($horasApartadas, 2),
-            'horas_consumidas'  => round($horasConsumidas, 2),
-            'horas_disponibles' => $horasDisponibles,
-            'fecha_vencimiento' => $fechaVencimiento,
-        ]);
+        return $this->success($datos);
     }
 
     /**

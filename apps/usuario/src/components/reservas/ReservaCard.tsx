@@ -36,7 +36,7 @@ export const ReservaCard: React.FC<ReservaCardProps> = ({ reserva }) => {
   return (
     <>
       <div
-        className="bg-white dark:bg-neutral-900 rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-neutral-800 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+        className="bg-white dark:bg-neutral-900 rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-neutral-800 transition-all flex flex-col justify-between"
         style={{ borderLeftColor: reserva.consultorio.color, borderLeftWidth: '5px' }}
       >
         <div>
@@ -44,7 +44,7 @@ export const ReservaCard: React.FC<ReservaCardProps> = ({ reserva }) => {
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center space-x-2">
               <span
-                className="w-3.5 h-3.5 rounded-full shadow-xs flex-shrink-0"
+                className="w-3.5 h-3.5 rounded-full flex-shrink-0"
                 style={{ backgroundColor: reserva.consultorio.color }}
               />
               <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-neutral-100">

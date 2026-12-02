@@ -6,7 +6,7 @@ export const ReservasBarChart: React.FC = () => {
   const { getReservasPorConsultorio, isLoading } = useAdminStore();
   const data = getReservasPorConsultorio();
   return (
-    <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 p-5 shadow-xs transition-colors">
+    <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 p-5 transition-colors">
       <h3 className="text-sm font-semibold text-slate-800 dark:text-neutral-200 mb-4">Reservas por Consultorio</h3>
       {isLoading ? (
         <div className="h-64 flex items-center justify-center">

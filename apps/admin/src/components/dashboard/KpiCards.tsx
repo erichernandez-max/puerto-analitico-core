@@ -18,7 +18,7 @@ export const KpiCards: React.FC = () => {
         const Icon = cfg.icon;
         const value = kpis[cfg.key];
         return (
-          <div key={cfg.key} className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 p-5 flex items-start gap-4 shadow-xs hover:shadow-md transition-shadow">
+          <div key={cfg.key} className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 p-5 flex items-start gap-4 transition-colors">
             <div className={'p-2.5 rounded-xl ' + cfg.iconBg}>
               <Icon className={'w-5 h-5 ' + cfg.iconColor} />
             </div>

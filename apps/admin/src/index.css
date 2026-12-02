@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,10 +7,11 @@
 @layer base {
   html {
     color-scheme: light dark;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-[#121212] dark:text-neutral-100;
+    @apply bg-slate-50 text-slate-900 dark:bg-[#121212] dark:text-neutral-100 font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }

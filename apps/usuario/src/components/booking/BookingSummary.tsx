@@ -3,7 +3,8 @@ import { useDisponibilidadStore } from '../../store/useDisponibilidadStore';
 import { useConsultoriosStore } from '../../store/useConsultoriosStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { BookingModal } from './BookingModal';
-import { Calendar, Clock, AlertCircle, ArrowRight, Trash2, CheckCircle2 } from 'lucide-react';
+import { isSlotWithin24Hours } from '../../utils/dateUtils';
+import { Calendar, Clock, AlertCircle, ArrowRight, Trash2, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 export const BookingSummary: React.FC = () => {
   const { consultorios, consultorioSeleccionadoId } = useConsultoriosStore();
@@ -13,6 +14,7 @@ export const BookingSummary: React.FC = () => {
     tipoReserva,
     esRecurrente,
     semanasRecurrente,
+    esIndefinida,
     getResumenSeleccion,
     limpiarSeleccion,
   } = useDisponibilidadStore();
@@ -26,12 +28,38 @@ export const BookingSummary: React.FC = () => {
   const resumen = getResumenSeleccion();
   const estaCongelado = perfil?.estado === 'congelado';
 
-  const horasDisponibles =
-    saldos?.horas_disponibles ?? saldos?.resumen?.total_horas_disponibles ?? 0;
+  const getHorasPorTipo = () => {
+    if (saldos?.por_tipo) {
+      if (tipoReserva === 'hora') return saldos.por_tipo.hora_suelta ?? 0;
+      if (tipoReserva === 'bloque') return saldos.por_tipo.bloque ?? 0;
+      if (tipoReserva === 'turno') return saldos.por_tipo.turno ?? 0;
+      if (tipoReserva === 'completo') return saldos.por_tipo.consultorio_completo ?? 0;
+    }
+    return saldos?.horas_disponibles ?? saldos?.resumen?.total_horas_disponibles ?? 0;
+  };
+
+  const tipoLabel =
+    tipoReserva === 'hora'
+      ? 'Horas Sueltas'
+      : tipoReserva === 'bloque'
+      ? 'Bloques'
+      : tipoReserva === 'turno'
+      ? 'Turno'
+      : 'Consultorio Completo';
+
+  const tieneMembresiaCompatible =
+    (tipoReserva === 'turno' && perfil?.tipo_membresia === 'turno') ||
+    (tipoReserva === 'completo' && perfil?.tipo_membresia === 'completo');
+
+  const horasDisponibles = getHorasPorTipo();
   const totalHorasRequeridas = esRecurrente
     ? resumen.totalHoras * semanasRecurrente
     : resumen.totalHoras;
-  const saldoSuficiente = horasDisponibles >= totalHorasRequeridas;
+  const saldoSuficiente = tieneMembresiaCompatible || horasDisponibles >= totalHorasRequeridas;
+
+  const requierePermisoAdmin = slotsSeleccionados.some((s) =>
+    isSlotWithin24Hours(s.fecha, s.hora_inicio)
+  );
 
   return (
     <>
@@ -92,7 +120,7 @@ export const BookingSummary: React.FC = () => {
 
                 {esRecurrente && (
                   <span className="bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2.5 py-1 rounded-lg text-xs font-semibold">
-                    Serie {semanasRecurrente} sem
+                    {esIndefinida ? 'Serie indefinida' : `Serie ${semanasRecurrente} sem`}
                   </span>
                 )}
               </div>
@@ -102,15 +130,24 @@ export const BookingSummary: React.FC = () => {
                 {saldoSuficiente ? (
                   <span className="text-emerald-400 flex items-center gap-1 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    {horasDisponibles}h en cuenta
+                    {tieneMembresiaCompatible
+                      ? `Membresía ${tipoLabel}`
+                      : `${horasDisponibles}h en ${tipoLabel}`}
                   </span>
                 ) : (
                   <span className="text-amber-400 flex items-center gap-1 font-medium">
                     <AlertCircle className="w-3.5 h-3.5" />
-                    Saldo insuficiente ({horasDisponibles}h de {totalHorasRequeridas}h)
+                    Sin saldo en {tipoLabel} ({horasDisponibles}h de {totalHorasRequeridas}h)
                   </span>
                 )}
               </div>
+
+              {requierePermisoAdmin && (
+                <div className="text-[11px] sm:text-xs text-amber-300 flex items-center gap-1 font-semibold bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                  <ShieldAlert className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>&lt;24h: Requiere permiso admin</span>
+                </div>
+              )}
             </div>
 
             {/* Acciones Táctiles Fijas (min-h-[48px], gap-3) */}

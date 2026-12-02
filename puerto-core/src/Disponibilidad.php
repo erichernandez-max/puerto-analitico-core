@@ -33,8 +33,18 @@ class Disponibilidad
         global $wpdb;
 
         $tz = Reglas::timezone();
+        $ahora = new DateTimeImmutable('now', $tz);
+        $horizonteMax = $ahora
+            ->modify('first day of this month 00:00:00')
+            ->modify('+3 months')
+            ->modify('last day of this month 23:59:59');
+
         $desde = new DateTimeImmutable($fecha_desde . ' 00:00:00', $tz);
         $hasta = new DateTimeImmutable($fecha_hasta . ' 23:59:59', $tz);
+
+        if ($hasta > $horizonteMax) {
+            $hasta = $horizonteMax;
+        }
 
         if ($hasta < $desde) {
             return [];
@@ -48,7 +58,7 @@ class Disponibilidad
             "SELECT fecha_inicio, fecha_fin, estado
              FROM {$tablaReservas}
              WHERE consultorio_id = %d
-               AND estado IN ('confirmada', 'consumida', 'pendiente_pago', 'bloqueada')
+               AND estado IN ('confirmada', 'consumida', 'pendiente_pago', 'bloqueada', 'prebloqueado')
                AND fecha_inicio < %s
                AND fecha_fin > %s",
             $consultorio_id,

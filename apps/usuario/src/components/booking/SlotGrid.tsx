@@ -1,7 +1,7 @@
 import React from 'react';
 import { useDisponibilidadStore } from '../../store/useDisponibilidadStore';
 import { useConsultoriosStore } from '../../store/useConsultoriosStore';
-import { getDaysOfWeek, formatDayHeader, formatDateToYMD } from '../../utils/dateUtils';
+import { getDaysOfWeek, formatDayHeader, formatDateToYMD, isSlotInPast, isSlotWithin24Hours } from '../../utils/dateUtils';
 import { Loader } from '../common/Loader';
 import { SlotDisponibilidad } from '../../types/disponibilidad';
 import { Wrench, Check, Ban, ChevronRight } from 'lucide-react';
@@ -72,14 +72,14 @@ export const SlotGrid: React.FC = () => {
   const getSelectedSeatStyle = () => {
     switch (tipoReserva) {
       case 'bloque':
-        return 'bg-blue-600 dark:bg-blue-600 border-blue-500 text-white shadow-md shadow-blue-500/30 ring-2 ring-blue-300 dark:ring-blue-700';
+        return 'bg-blue-600 dark:bg-blue-600 border-blue-500 text-white ring-2 ring-blue-300 dark:ring-blue-700';
       case 'turno':
-        return 'bg-orange-500 dark:bg-orange-600 border-orange-400 text-white shadow-md shadow-orange-500/30 ring-2 ring-orange-300 dark:ring-orange-700';
+        return 'bg-orange-500 dark:bg-orange-600 border-orange-400 text-white ring-2 ring-orange-300 dark:ring-orange-700';
       case 'completo':
-        return 'bg-amber-500 dark:bg-amber-600 border-amber-400 text-white shadow-md shadow-amber-500/30 ring-2 ring-amber-300 dark:ring-amber-700';
+        return 'bg-amber-500 dark:bg-amber-600 border-amber-400 text-white ring-2 ring-amber-300 dark:ring-amber-700';
       case 'hora':
       default:
-        return 'bg-emerald-600 dark:bg-emerald-600 border-emerald-500 text-white shadow-md shadow-emerald-500/30 ring-2 ring-emerald-300 dark:ring-emerald-700';
+        return 'bg-emerald-600 dark:bg-emerald-600 border-emerald-500 text-white ring-2 ring-emerald-300 dark:ring-emerald-700';
     }
   };
 
@@ -105,27 +105,29 @@ export const SlotGrid: React.FC = () => {
 
     const hIni = parseInt(slot.hora_inicio.split(':')[0], 10);
     const hFin = parseInt(slot.hora_fin.split(':')[0], 10);
+    const enElPasado = isSlotInPast(slot.fecha, slot.hora_inicio);
+    const menosDe24h = !enElPasado && isSlotWithin24Hours(slot.fecha, slot.hora_inicio);
 
-    if (slot.disponible) {
+    if (slot.disponible && !enElPasado) {
       return (
         <button
           key={`${slot.fecha}-${slot.hora_inicio}`}
           type="button"
           onClick={handleClick}
-          className={`group relative w-full min-h-[48px] py-2 px-2.5 rounded-xl border text-left transition-all duration-150 flex items-center justify-between active:scale-95 ${
+          className={`group relative w-full min-h-[38px] py-1 px-2 rounded-xl border text-left transition-all duration-150 flex items-center justify-between active:scale-95 ${
             isSelected
-              ? `${getSelectedSeatStyle()} scale-[1.01]`
-              : 'bg-white dark:bg-neutral-900 border-slate-200 dark:border-neutral-800 text-slate-800 dark:text-neutral-100 hover:border-slate-400 dark:hover:border-neutral-600 hover:bg-slate-50 dark:hover:bg-neutral-800/50 shadow-2xs'
+              ? `${getSelectedSeatStyle()}`
+              : 'bg-white dark:bg-neutral-900 border-slate-200 dark:border-neutral-800 text-slate-800 dark:text-neutral-100 hover:border-slate-400 dark:hover:border-neutral-600 hover:bg-slate-50 dark:hover:bg-neutral-800/50'
           }`}
           style={!isSelected ? { borderLeftColor: accentColor, borderLeftWidth: '4px' } : undefined}
-          title={`de ${hIni} a ${hFin} (Disponible)`}
+          title={menosDe24h ? `de ${hIni} a ${hFin} (Requiere permiso admin <24h)` : `de ${hIni} a ${hFin} (Disponible)`}
         >
           <div className="flex flex-col min-w-0">
-            <span className="font-black text-sm sm:text-base leading-none tracking-tight">
+            <span className="font-bold text-xs sm:text-sm leading-tight tracking-tight">
               {hIni}
             </span>
             <span
-              className={`text-[10px] font-medium leading-tight mt-0.5 ${
+              className={`text-[10px] font-medium leading-tight ${
                 isSelected ? 'text-white/80' : 'text-slate-500 dark:text-neutral-400'
               }`}
             >
@@ -135,7 +137,11 @@ export const SlotGrid: React.FC = () => {
 
           <div className="flex items-center space-x-1 flex-shrink-0">
             {isSelected ? (
-              <Check className="w-4 h-4 stroke-[3]" />
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
+            ) : menosDe24h ? (
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded">
+                &lt;24h
+              </span>
             ) : (
               <span className="text-[10px] lowercase font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
                 libre
@@ -146,18 +152,20 @@ export const SlotGrid: React.FC = () => {
       );
     }
 
-    // Slot no disponible
-    const esMantenimiento = slot.motivo_no_disponible === 'mantenimiento';
+    // Slot pasado o no disponible
+    const esMantenimiento = !enElPasado && slot.motivo_no_disponible === 'mantenimiento';
     return (
       <div
         key={`${slot.fecha}-${slot.hora_inicio}`}
-        className={`w-full min-h-[48px] py-2 px-2.5 rounded-xl border text-left flex items-center justify-between cursor-not-allowed select-none opacity-50 ${
+        className={`w-full min-h-[38px] py-1 px-2 rounded-xl border text-left flex items-center justify-between cursor-not-allowed select-none opacity-50 ${
           esMantenimiento
             ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-400'
             : 'bg-slate-100 dark:bg-neutral-800/40 border-slate-200 dark:border-neutral-800 text-slate-400 dark:text-neutral-500'
         }`}
         title={
-          esMantenimiento
+          enElPasado
+            ? 'Horario pasado'
+            : esMantenimiento
             ? 'Mantenimiento obligatorio semanal (Regla R17)'
             : 'Horario previamente reservado'
         }
@@ -217,7 +225,7 @@ export const SlotGrid: React.FC = () => {
         </div>
 
         {/* Cuadrícula de slots */}
-        <div className="flex flex-col gap-3 flex-1">
+        <div className="flex flex-col gap-1.5 flex-1">
           {slotsDelDia.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-400 dark:text-neutral-500">
               Sin slots
@@ -231,12 +239,12 @@ export const SlotGrid: React.FC = () => {
   };
 
   return (
-    <div className="bg-white dark:bg-neutral-900 rounded-2xl p-3 sm:p-5 border border-slate-200 dark:border-neutral-800 shadow-xs overflow-hidden space-y-4 transition-colors">
+    <div className="bg-white dark:bg-neutral-900 rounded-2xl p-3 sm:p-5 border border-slate-200 dark:border-neutral-800 overflow-hidden space-y-4 transition-colors">
       {/* Barra superior: Consultorio activo y Leyenda */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-neutral-800 gap-2">
         <div className="flex items-center space-x-2">
           <span
-            className="w-3.5 h-3.5 rounded-full shadow-inner flex-shrink-0"
+            className="w-3.5 h-3.5 rounded-full flex-shrink-0"
             style={{ backgroundColor: consultorioActivo?.color || '#2E7D32' }}
           />
           <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-neutral-100">
@@ -314,15 +322,15 @@ export const SlotGrid: React.FC = () => {
               return (
                 <div
                   key={c.id}
-                  className={`flex flex-col bg-slate-50/80 dark:bg-neutral-800/50 rounded-2xl p-2.5 sm:p-3 border border-slate-200/80 dark:border-neutral-700/80 shadow-2xs flex-shrink-0 snap-start w-[calc((100vw-3.5rem)/2.4)] min-w-[130px] sm:w-auto sm:min-w-0 transition-all duration-200 ${
+                  className={`flex flex-col bg-slate-50/80 dark:bg-neutral-800/50 rounded-2xl p-2 sm:p-2.5 border border-slate-200/80 dark:border-neutral-700/80 flex-shrink-0 snap-start w-[calc((100vw-3.5rem)/2.4)] min-w-[130px] sm:w-auto sm:min-w-0 transition-all duration-200 ${
                     estaOscurecido ? 'opacity-30 grayscale-[60%] pointer-events-none' : ''
                   }`}
                 >
                   {/* Encabezado del Consultorio */}
-                  <div className="text-center pb-2.5 mb-2.5 border-b border-slate-200 dark:border-neutral-700/80">
+                  <div className="text-center pb-2 mb-2 border-b border-slate-200 dark:border-neutral-700/80">
                     <div className="flex items-center justify-center space-x-1.5 mb-1">
                       <span
-                        className="w-3 h-3 rounded-full flex-shrink-0 shadow-xs"
+                        className="w-3 h-3 rounded-full flex-shrink-0"
                         style={{ backgroundColor: c.color }}
                       />
                       <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-neutral-100 truncate">
@@ -335,7 +343,7 @@ export const SlotGrid: React.FC = () => {
                   </div>
 
                   {/* Slots de este consultorio */}
-                  <div className="flex flex-col gap-3 flex-1">
+                  <div className="flex flex-col gap-1.5 flex-1">
                     {slotsConsultorio.length === 0 ? (
                       <div className="py-6 text-center text-xs text-slate-400 dark:text-neutral-500">
                         Sin datos

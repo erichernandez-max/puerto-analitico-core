@@ -329,6 +329,16 @@ class AdminController extends RestController
                             'type'              => 'string',
                             'sanitize_callback' => 'sanitize_text_field',
                         ],
+                        'tipo_credito' => [
+                            'required'          => false,
+                            'type'              => 'string',
+                            'enum'              => ['hora_suelta', 'bloque', 'turno', 'consultorio_completo'],
+                        ],
+                        'producto_id' => [
+                            'required'          => false,
+                            'type'              => 'integer',
+                            'validate_callback' => static fn($v) => $v === null || $v === '' || (is_numeric($v) && (int) $v > 0),
+                        ],
                     ],
                 ],
             ]
@@ -635,23 +645,23 @@ class AdminController extends RestController
                 continue;
             }
 
-            // Calcular saldo disponible (horas vigentes - consumidas)
-            $saldoDisponible = (float) $wpdb->get_var($wpdb->prepare(
-                "SELECT COALESCE(SUM(horas_compradas - horas_consumidas), 0)
-                 FROM {$tablaSaldos}
-                 WHERE user_id = %d AND estado = 'vigente'",
-                $userId
-            ));
+            $detallesSaldo = SaldoManager::getSaldosDetallados($userId);
 
             $usuarios[] = [
-                'id'              => $userId,
-                'nombre'          => $user->display_name,
-                'email'           => $user->user_email,
-                'tipo_membresia'  => $row['tipo_membresia'],
-                'estado'          => $row['estado'],
-                'fecha_alta'      => $row['fecha_alta'],
-                'notas'           => $row['notas'],
-                'saldo_disponible'=> round($saldoDisponible, 2),
+                'id'               => $userId,
+                'nombre'           => $user->display_name,
+                'email'            => $user->user_email,
+                'tipo_membresia'   => $row['tipo_membresia'],
+                'estado'           => $row['estado'],
+                'fecha_alta'       => $row['fecha_alta'],
+                'notas'            => $row['notas'],
+                'saldo_disponible' => round((float) ($detallesSaldo['horas_disponibles'] ?? 0), 2),
+                'saldo_por_tipo'   => $detallesSaldo['por_tipo'] ?? [
+                    'hora_suelta'          => 0.0,
+                    'bloque'               => 0.0,
+                    'turno'                => 0.0,
+                    'consultorio_completo' => 0.0,
+                ],
             ];
         }
 
@@ -712,10 +722,12 @@ class AdminController extends RestController
     {
         global $wpdb;
 
-        $userId = (int) $request->get_param('id');
-        $horas  = (float) $request->get_param('horas');
-        $tipo   = (string) $request->get_param('tipo');
-        $motivo = (string) $request->get_param('motivo');
+        $userId      = (int) $request->get_param('id');
+        $horas       = (float) $request->get_param('horas');
+        $tipo        = (string) $request->get_param('tipo');
+        $motivo      = (string) $request->get_param('motivo');
+        $tipoCredito = $request->get_param('tipo_credito') ? (string) $request->get_param('tipo_credito') : null;
+        $productoId  = $request->get_param('producto_id') ? (int) $request->get_param('producto_id') : 0;
 
         $user = get_user_by('id', $userId);
         if (!$user) {
@@ -724,10 +736,30 @@ class AdminController extends RestController
 
         $tablaSaldos      = $wpdb->prefix . Constants::TABLE_SALDOS;
         $tablaMovimientos = $wpdb->prefix . Constants::TABLE_MOVIMIENTOS;
+        $tablaProductos   = $wpdb->prefix . Constants::TABLE_PRODUCTOS;
+
+        // Resolver producto_id acorde al tipo de crédito solicitado
+        if ($productoId <= 0 && $tipoCredito !== null) {
+            $productoId = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT id FROM {$tablaProductos} WHERE tipo = %s AND activo = 1 ORDER BY id ASC LIMIT 1",
+                $tipoCredito
+            ));
+        }
+        if ($productoId <= 0) {
+            $productoId = 1; // Hora suelta por defecto
+        }
+
+        $tipoProdFinal = $tipoCredito ?: 'hora_suelta';
+        if ($tipoCredito === null && $productoId > 0) {
+            $tipoDb = $wpdb->get_var($wpdb->prepare("SELECT tipo FROM {$tablaProductos} WHERE id = %d", $productoId));
+            if ($tipoDb) {
+                $tipoProdFinal = (string) $tipoDb;
+            }
+        }
 
         $tz = Reglas::timezone();
         $ahora = new DateTimeImmutable('now', $tz);
-        $fechaVencimiento = $ahora->modify('+6 months')->format('Y-m-d H:i:s');
+        $fechaVencimiento = SaldoManager::calcularFechaVencimiento($tipoProdFinal, $ahora);
         $ahoraStr = $ahora->format('Y-m-d H:i:s');
 
         $saldoId = null;
@@ -736,35 +768,38 @@ class AdminController extends RestController
         $wpdb->query('START TRANSACTION');
 
         try {
-            if ($tipo === 'compra') {
-                // Insertar nuevo lote de saldo
+            if ($tipo === 'compra' || ($tipo === 'ajuste_admin' && $horas > 0 && $tipoCredito !== null)) {
+                // Insertar nuevo lote de saldo tipado
                 $wpdb->insert(
                     $tablaSaldos,
                     [
                         'user_id'           => $userId,
-                        'producto_id'       => 1, // Paquete o producto base
+                        'producto_id'       => $productoId,
                         'horas_compradas'   => $horas,
                         'horas_consumidas'  => 0.00,
+                        'horas_apartadas'   => 0.00,
                         'fecha_compra'      => $ahoraStr,
                         'fecha_vencimiento' => $fechaVencimiento,
                         'estado'            => 'vigente',
                     ],
-                    ['%d', '%d', '%f', '%f', '%s', '%s', '%s']
+                    ['%d', '%d', '%f', '%f', '%f', '%s', '%s', '%s']
                 );
 
                 $saldoId = (int) $wpdb->insert_id;
 
-                // Regla R9: Nueva compra renueva la vigencia de todos los saldos vigentes
-                $renovados = SaldoManager::renovarSaldosVigentesPorCompra($userId, $saldoId, $fechaVencimiento);
+                // Regla R9: Nueva compra renueva la vigencia solo de horas sueltas y bloques (no paquetes semanales)
+                if (!SaldoManager::esPaqueteSemanal($tipoProdFinal)) {
+                    $renovados = SaldoManager::renovarSaldosVigentesPorCompra($userId, $saldoId, $fechaVencimiento);
+                }
 
-                // Registrar movimiento de compra
+                // Registrar movimiento
                 $wpdb->insert(
                     $tablaMovimientos,
                     [
                         'user_id'       => $userId,
                         'saldo_id'      => $saldoId,
                         'reserva_id'    => null,
-                        'tipo'          => 'compra',
+                        'tipo'          => $tipo,
                         'horas'         => $horas,
                         'motivo'        => $motivo ?: sprintf('Compra de paquete (vigencia extendida hasta %s)', $fechaVencimiento),
                         'admin_user_id' => get_current_user_id(),

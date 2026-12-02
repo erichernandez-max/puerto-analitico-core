@@ -26,6 +26,7 @@ class CronManager
     {
         add_action(Constants::CRON_HOOK_CONSUMO_SALDO, [self::class, 'ejecutarConsumoSaldo']);
         add_action(Constants::CRON_HOOK_EXPIRACION_SALDOS, [self::class, 'ejecutarExpiracionSaldos']);
+        add_action(Constants::CRON_HOOK_RESPALDO_SEMANAL, [self::class, 'ejecutarRespaldoSemanal']);
     }
 
     /**
@@ -45,6 +46,11 @@ class CronManager
                 $proximo3am = new DateTimeImmutable('tomorrow 03:00:00', $tz);
                 wp_schedule_event($proximo3am->getTimestamp(), 'daily', Constants::CRON_HOOK_EXPIRACION_SALDOS);
             }
+
+            // 3. Cron semanal de respaldo CSV (F7.2)
+            if (!wp_next_scheduled(Constants::CRON_HOOK_RESPALDO_SEMANAL)) {
+                wp_schedule_event(time() + 3600, 'weekly', Constants::CRON_HOOK_RESPALDO_SEMANAL);
+            }
         }
     }
 
@@ -56,6 +62,7 @@ class CronManager
         if (function_exists('wp_clear_scheduled_hook')) {
             wp_clear_scheduled_hook(Constants::CRON_HOOK_CONSUMO_SALDO);
             wp_clear_scheduled_hook(Constants::CRON_HOOK_EXPIRACION_SALDOS);
+            wp_clear_scheduled_hook(Constants::CRON_HOOK_RESPALDO_SEMANAL);
         }
     }
 
@@ -161,5 +168,50 @@ class CronManager
     public static function ejecutarExpiracionSaldos(): array
     {
         return SaldoManager::expirarSaldosVencidos();
+    }
+
+    /**
+     * Cron semanal (F7.2): Genera respaldo CSV en uploads/puerto-backups/ y opcionalmente
+     * lo envía a un webhook de Google Drive (Apps Script / Make / Zapier) si está configurado.
+     *
+     * @return array{archivo: string, webhook_enviado: bool}
+     */
+    public static function ejecutarRespaldoSemanal(): array
+    {
+        $csv = \PuertoCore\Rest\PagosController::generarCsvHistorial(null);
+        $archivo = '';
+        $webhookEnviado = false;
+
+        if (function_exists('wp_upload_dir')) {
+            $uploadDir = wp_upload_dir();
+            $backupDir = trailingslashit($uploadDir['basedir']) . 'puerto-backups';
+            if (!is_dir($backupDir)) {
+                wp_mkdir_p($backupDir);
+            }
+            $archivo = trailingslashit($backupDir) . 'respaldo-' . date('Y-m-d_His') . '.csv';
+            @file_put_contents($archivo, $csv);
+        }
+
+        $webhookUrl = (string) Reglas::get('gdrive_webhook_url', '');
+        if (!empty($webhookUrl) && function_exists('wp_remote_post')) {
+            $res = wp_remote_post($webhookUrl, [
+                'headers' => ['Content-Type' => 'application/json'],
+                'body'    => wp_json_encode([
+                    'filename' => 'respaldo-puerto-analitico-' . date('Y-m-d') . '.csv',
+                    'csv'      => $csv,
+                ]),
+                'timeout' => 20,
+            ]);
+            $webhookEnviado = !is_wp_error($res);
+        }
+
+        if (function_exists('do_action')) {
+            do_action('puerto_core_respaldo_semanal', $archivo, $csv);
+        }
+
+        return [
+            'archivo'         => $archivo,
+            'webhook_enviado' => $webhookEnviado,
+        ];
     }
 }

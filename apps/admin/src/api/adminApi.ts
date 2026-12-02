@@ -123,3 +123,87 @@ export async function updateConfiguracion(reglas: Record<string, string>): Promi
     body: JSON.stringify(reglas),
   });
 }
+
+export interface PagoAdminItem {
+  id: number;
+  user_id: number;
+  usuario_nombre: string | null;
+  usuario_email: string | null;
+  producto_id: number;
+  producto_nombre: string | null;
+  producto_tipo: string | null;
+  horas_incluidas: number;
+  cantidad: number;
+  monto: number;
+  metodo: string;
+  estado: 'pendiente' | 'aprobado' | 'rechazado';
+  comprobante_url: string | null;
+  referencia: string | null;
+  notas_usuario: string | null;
+  admin_notas: string | null;
+  created_at: string;
+}
+
+export interface PermisoAdminItem {
+  id: number;
+  user_id: number;
+  usuario_nombre: string | null;
+  usuario_email: string | null;
+  consultorio_id: number;
+  consultorio_nombre: string | null;
+  fecha_inicio: string;
+  fecha_fin: string;
+  tipo: string;
+  motivo: string;
+  estado: 'pendiente' | 'aprobada' | 'rechazada' | 'usada';
+  admin_notas: string | null;
+  created_at: string;
+}
+
+export async function fetchPagosAdmin(estado?: string): Promise<PagoAdminItem[]> {
+  const q = estado ? `?estado=${encodeURIComponent(estado)}` : '';
+  return request<PagoAdminItem[]>(`/admin/pagos${q}`);
+}
+
+export async function aprobarPagoAdmin(id: number, adminNotas?: string): Promise<{ mensaje: string }> {
+  return request(`/admin/pagos/${id}/aprobar`, {
+    method: 'POST',
+    body: JSON.stringify({ admin_notas: adminNotas || '' }),
+  });
+}
+
+export async function rechazarPagoAdmin(id: number, adminNotas?: string): Promise<{ mensaje: string }> {
+  return request(`/admin/pagos/${id}/rechazar`, {
+    method: 'POST',
+    body: JSON.stringify({ admin_notas: adminNotas || '' }),
+  });
+}
+
+export async function fetchPermisosAdmin(estado?: string): Promise<PermisoAdminItem[]> {
+  const q = estado ? `?estado=${encodeURIComponent(estado)}` : '';
+  return request<PermisoAdminItem[]>(`/admin/permisos-reserva${q}`);
+}
+
+export async function responderPermisoAdmin(
+  id: number,
+  accion: 'aprobar' | 'rechazar',
+  adminNotas?: string
+): Promise<{ mensaje: string }> {
+  return request(`/admin/permisos-reserva/${id}/responder`, {
+    method: 'POST',
+    body: JSON.stringify({ accion, admin_notas: adminNotas || '' }),
+  });
+}
+
+export async function descargarHistorialAdminCsv(): Promise<void> {
+  const res = await request<{ filename: string; csv: string }>('/admin/historial/csv');
+  const blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', res.filename || 'respaldo-pagos-creditos.csv');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

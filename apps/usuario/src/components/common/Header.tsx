@@ -18,12 +18,12 @@ export const Header: React.FC = () => {
   }[perfil?.tipo_membresia || 'prepago'];
 
   return (
-    <header className="bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 sticky top-0 z-40 shadow-xs transition-colors">
+    <header className="bg-white dark:bg-neutral-900 border-b border-slate-200 dark:border-neutral-800 sticky top-0 z-40 transition-colors">
       <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Logo y terapeuta info */}
           <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-900 dark:bg-neutral-800 text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm border border-slate-800 dark:border-neutral-700 flex-shrink-0 overflow-hidden">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-900 dark:bg-neutral-800 text-white flex items-center justify-center font-bold text-sm sm:text-base border border-slate-800 dark:border-neutral-700 flex-shrink-0 overflow-hidden">
               {logoUrl && !logoError ? (
                 <img
                   src={logoUrl}
@@ -76,12 +76,35 @@ export const Header: React.FC = () => {
               </Badge>
             )}
 
-            {/* Saldo de horas card */}
-            <div className="flex items-center bg-slate-900 dark:bg-neutral-800 text-white px-2.5 sm:px-3 py-1.5 rounded-xl shadow-xs text-xs">
+            {/* Saldo de horas card con desglose por tipo */}
+            <div className="flex items-center bg-slate-900 dark:bg-neutral-800 text-white px-2.5 sm:px-3 py-1.5 rounded-xl text-xs">
               <Clock className="w-3.5 h-3.5 text-emerald-400 mr-1.5 flex-shrink-0" />
-              <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="font-bold text-emerald-300">{totalHoras} hrs</span>
-                <span className="text-slate-300 dark:text-neutral-300 ml-1 hidden sm:inline">disponibles para reservar</span>
+                {saldos?.por_tipo && (
+                  <div className="hidden sm:flex items-center gap-1 text-[10px] font-semibold">
+                    {(saldos.por_tipo.hora_suelta ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        Sueltas: {saldos.por_tipo.hora_suelta}h
+                      </span>
+                    )}
+                    {(saldos.por_tipo.bloque ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        Bloques: {saldos.por_tipo.bloque}h
+                      </span>
+                    )}
+                    {(saldos.por_tipo.turno ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30">
+                        Medio Turno: {saldos.por_tipo.turno}h/sem
+                      </span>
+                    )}
+                    {(saldos.por_tipo.consultorio_completo ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                        Completo: {saldos.por_tipo.consultorio_completo}h/sem
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
               {fechaVencimiento && (
                 <span className="hidden lg:inline ml-2 pl-2 border-l border-slate-700 dark:border-neutral-700 text-[10px] text-slate-400">

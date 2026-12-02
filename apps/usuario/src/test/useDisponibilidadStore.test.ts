@@ -8,9 +8,9 @@ describe('useDisponibilidadStore', () => {
     useDisponibilidadStore.getState().setTipoReserva('hora');
   });
 
-  it('permite seleccionar 1 slot en modalidad hora suelta', () => {
+  it('permite seleccionar 1 slot futuro en modalidad hora suelta', () => {
     const slot: SlotDisponibilidad = {
-      fecha: '2026-11-23',
+      fecha: '2099-11-23',
       hora_inicio: '10:00',
       hora_fin: '11:00',
       disponible: true,
@@ -21,7 +21,7 @@ describe('useDisponibilidadStore', () => {
 
     const resumen = useDisponibilidadStore.getState().getResumenSeleccion();
     expect(resumen.valido).toBe(true);
-    expect(resumen.fecha).toBe('2026-11-23');
+    expect(resumen.fecha).toBe('2099-11-23');
     expect(resumen.horaInicio).toBe('10:00');
     expect(resumen.horaFin).toBe('11:00');
     expect(resumen.totalHoras).toBe(1);
@@ -31,14 +31,14 @@ describe('useDisponibilidadStore', () => {
     useDisponibilidadStore.getState().setTipoReserva('bloque');
 
     const slot1: SlotDisponibilidad = {
-      fecha: '2026-11-23',
+      fecha: '2099-11-23',
       hora_inicio: '10:00',
       hora_fin: '11:00',
       disponible: true,
       motivo_no_disponible: null,
     };
     const slot2: SlotDisponibilidad = {
-      fecha: '2026-11-23',
+      fecha: '2099-11-23',
       hora_inicio: '11:00',
       hora_fin: '12:00',
       disponible: true,
@@ -52,7 +52,7 @@ describe('useDisponibilidadStore', () => {
     expect(resumen.valido).toBe(false); // Solo 2 horas, mínimo 3
 
     const slot3: SlotDisponibilidad = {
-      fecha: '2026-11-23',
+      fecha: '2099-11-23',
       hora_inicio: '12:00',
       hora_fin: '13:00',
       disponible: true,
@@ -67,9 +67,9 @@ describe('useDisponibilidadStore', () => {
     expect(resumen.horaFin).toBe('13:00');
   });
 
-  it('no permite seleccionar slots no disponibles', () => {
+  it('no permite seleccionar slots no disponibles ni fechas pasadas (F7.1)', () => {
     const slotOcupado: SlotDisponibilidad = {
-      fecha: '2026-11-23',
+      fecha: '2099-11-23',
       hora_inicio: '10:00',
       hora_fin: '11:00',
       disponible: false,
@@ -77,6 +77,17 @@ describe('useDisponibilidadStore', () => {
     };
 
     useDisponibilidadStore.getState().toggleSlot(slotOcupado);
+    expect(useDisponibilidadStore.getState().slotsSeleccionados).toHaveLength(0);
+
+    const slotPasado: SlotDisponibilidad = {
+      fecha: '2020-01-01',
+      hora_inicio: '10:00',
+      hora_fin: '11:00',
+      disponible: true,
+      motivo_no_disponible: null,
+    };
+
+    useDisponibilidadStore.getState().toggleSlot(slotPasado);
     expect(useDisponibilidadStore.getState().slotsSeleccionados).toHaveLength(0);
   });
 });

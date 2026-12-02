@@ -167,7 +167,7 @@ export const ReservasList: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Barra de Filtros Cruzados (Año > Mes > Consultorio > Día > Estado) */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-neutral-800 shadow-xs space-y-3.5 transition-colors">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-neutral-800 space-y-3.5 transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
             <Filter className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -321,7 +321,7 @@ export const ReservasList: React.FC = () => {
             return (
               <div
                 key={grupo.mesClave}
-                className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 shadow-xs overflow-hidden transition-colors"
+                className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 overflow-hidden transition-colors"
               >
                 {/* Cabecera de Acordeón del Mes */}
                 <button

@@ -193,8 +193,20 @@ class ReservasController extends RestController
                 'required'          => false,
                 'type'              => 'integer',
                 'default'           => 12,
-                'validate_callback' => static fn($v) => is_numeric($v) && (int) $v >= 4 && (int) $v <= 24,
-                'description'       => 'Número de semanas para reserva recurrente (rango 4 a 24, default 12).',
+                'validate_callback' => static fn($v) => is_numeric($v) && (int) $v >= 4 && (int) $v <= 52,
+                'description'       => 'Número de semanas para reserva recurrente (rango 4 a 52, default 12).',
+            ],
+            'es_indefinida' => [
+                'required'          => false,
+                'type'              => 'boolean',
+                'default'           => false,
+                'description'       => 'Si es true, repite semanalmente hasta el horizonte de 3 meses + prebloqueo.',
+            ],
+            'permitir_sin_saldo' => [
+                'required'          => false,
+                'type'              => 'boolean',
+                'default'           => false,
+                'description'       => 'Permite crear la reserva como pendiente_pago cuando el saldo es insuficiente.',
             ],
             'sin_consumo_saldo' => [
                 'required'          => false,
@@ -273,6 +285,8 @@ class ReservasController extends RestController
         $tipo            = (string) $request->get_param('tipo');
         $saldoId         = $request->get_param('saldo_id') ? (int) $request->get_param('saldo_id') : null;
         $esRecurrente    = (bool) $request->get_param('es_recurrente');
+        $esIndefinida    = (bool) $request->get_param('es_indefinida');
+        $permitirSinSaldo = (bool) $request->get_param('permitir_sin_saldo');
         $semanas         = (int) ($request->get_param('semanas') ?: 12);
         $sinConsumoSaldo = (bool) $request->get_param('sin_consumo_saldo') && current_user_can('manage_options');
 
@@ -318,10 +332,67 @@ class ReservasController extends RestController
             return $this->error('puerto_consultorio_inactivo', __('El consultorio no se encuentra habilitado.', 'puerto-core'), 400);
         }
 
-        // 3. Validar horario según regla R1
+        // 3. Validar horario según regla R1 y F7.1 (fechas pasadas y <24h)
         $tz = Reglas::timezone();
+        $ahoraDt     = new DateTimeImmutable('now', $tz);
         $fechaInicio = new DateTimeImmutable($fechaInicioStr, $tz);
         $fechaFin    = new DateTimeImmutable($fechaFinStr, $tz);
+
+        // F7.1: Bloquear fechas y horas pasadas
+        if ($fechaInicio <= $ahoraDt) {
+            return $this->error(
+                'puerto_fecha_pasada',
+                __('No se pueden realizar reservaciones en fechas u horas pasadas.', 'puerto-core'),
+                400
+            );
+        }
+
+        // Horizonte máximo de agenda: 3 meses calendario completos por ocurrir
+        $horizonteMax = $ahoraDt
+            ->modify('first day of this month 00:00:00')
+            ->modify('+3 months')
+            ->modify('last day of this month 23:59:59');
+
+        if ($fechaInicio > $horizonteMax) {
+            return $this->error(
+                'puerto_fecha_fuera_de_horizonte',
+                sprintf(
+                    __('Solo puedes agendar hasta con 3 meses completos de anticipación (máximo %s).', 'puerto-core'),
+                    $horizonteMax->format('Y-m-d')
+                ),
+                400,
+                ['horizonte_max' => $horizonteMax->format('Y-m-d')]
+            );
+        }
+
+        // F7.1: Si es con menos de 24h de anticipación y no es admin, verificar permiso aprobado
+        $permisoAprobadoId = null;
+        $segundosAnticipacion = $fechaInicio->getTimestamp() - $ahoraDt->getTimestamp();
+        if ($segundosAnticipacion < 24 * 3600 && !current_user_can('manage_options')) {
+            $tablaPermisos = $wpdb->prefix . Constants::TABLE_PERMISOS_RESERVA;
+            $permisoAprobadoId = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT id FROM {$tablaPermisos}
+                 WHERE user_id = %d
+                   AND consultorio_id = %d
+                   AND fecha_inicio = %s
+                   AND fecha_fin = %s
+                   AND estado = 'aprobada'
+                 ORDER BY id DESC LIMIT 1",
+                $targetUserId,
+                $consultorioId,
+                $fechaInicio->format('Y-m-d H:i:s'),
+                $fechaFin->format('Y-m-d H:i:s')
+            ));
+
+            if ($permisoAprobadoId <= 0) {
+                return $this->error(
+                    'puerto_requiere_permiso_admin',
+                    __('Las reservas con menos de 24 horas de anticipación requieren permiso manual del administrador.', 'puerto-core'),
+                    403,
+                    ['requiere_permiso_admin' => true]
+                );
+            }
+        }
 
         $validacionHorario = $this->validarHorarioR1($fechaInicio, $fechaFin);
         if ($validacionHorario !== true) {
@@ -344,35 +415,71 @@ class ReservasController extends RestController
         }
 
         // 5. Validar saldo o membresía
-        $totalOcurrencias = $esRecurrente ? $semanas : 1;
-        $horasTotales = round($duracionHoras * $totalOcurrencias, 2);
+        $limitePrebloqueo = $horizonteMax->modify('+4 weeks');
+        if ($esRecurrente && $esIndefinida) {
+            $semanasCalculadas = 0;
+            $iterTmp = $fechaInicio;
+            while ($iterTmp <= $limitePrebloqueo && $semanasCalculadas < 52) {
+                $semanasCalculadas++;
+                $iterTmp = $iterTmp->add(new DateInterval('P7D'));
+            }
+            $totalOcurrencias = max(1, $semanasCalculadas);
+        } else {
+            $totalOcurrencias = $esRecurrente ? $semanas : 1;
+        }
+
+        // Contar cuántas ocurrencias caen dentro del horizonte de 3 meses (las posteriores quedan prebloqueadas)
+        $ocurrenciasEnHorizonte = 0;
+        $iterCount = $fechaInicio;
+        for ($i = 0; $i < $totalOcurrencias; $i++) {
+            if ($iterCount <= $horizonteMax) {
+                $ocurrenciasEnHorizonte++;
+            }
+            $iterCount = $iterCount->add(new DateInterval('P7D'));
+        }
+        $horasTotales = round($duracionHoras * $ocurrenciasEnHorizonte, 2);
+        $sinSaldoParaCubrir = false;
 
         if (in_array($tipo, ['hora', 'bloque'], true) && !$sinConsumoSaldo) {
-            $saldoDisponible = SaldoManager::getSaldoDisponible($targetUserId);
+            $saldoDisponible = SaldoManager::getSaldoDisponible($targetUserId, $tipo);
             if ($saldoDisponible < $horasTotales) {
-                $faltantes = round($horasTotales - $saldoDisponible, 2);
-                return $this->error(
-                    'puerto_saldo_insuficiente',
-                    sprintf(__('Saldo insuficiente. Dispones de %.2f horas e intentas reservar %.2f horas.', 'puerto-core'), $saldoDisponible, $horasTotales),
-                    402,
-                    [
-                        'horas_disponibles' => $saldoDisponible,
-                        'horas_requeridas'  => $horasTotales,
-                        'horas_faltantes'   => $faltantes,
-                    ]
-                );
+                if ($permitirSinSaldo) {
+                    $sinSaldoParaCubrir = true;
+                } else {
+                    $faltantes = round($horasTotales - $saldoDisponible, 2);
+                    $tipoProductoLabel = $tipo === 'bloque' ? 'Bloque (horas consecutivas)' : 'Horas Sueltas';
+                    return $this->error(
+                        'puerto_saldo_insuficiente',
+                        sprintf(__('Saldo insuficiente en %s. Dispones de %.2f horas e intentas reservar %.2f horas.', 'puerto-core'), $tipoProductoLabel, $saldoDisponible, $horasTotales),
+                        402,
+                        [
+                            'tipo_producto_requerido' => SaldoManager::mapTipoReservaToProductoTipo($tipo),
+                            'horas_disponibles'       => $saldoDisponible,
+                            'horas_requeridas'        => $horasTotales,
+                            'horas_faltantes'         => $faltantes,
+                        ]
+                    );
+                }
             }
         } elseif (in_array($tipo, ['turno', 'completo'], true)) {
-            // R11: Membresía no consume saldo; reservas con saldo_id = NULL
-            $saldoId = null;
-
+            // R11: Membresía o paquete de turno/consultorio completo
             $tipoMembresiaUsuario = $usuarioNegocio['tipo_membresia'] ?? 'prepago';
-            if ($tipoMembresiaUsuario !== $tipo && !current_user_can('manage_options')) {
-                return $this->error(
-                    'puerto_membresia_no_coincide',
-                    sprintf(__('Tu tipo de membresía actual (%s) no corresponde a la reserva solicitada (%s).', 'puerto-core'), $tipoMembresiaUsuario, $tipo),
-                    403
-                );
+            $saldoTipoDisponible = SaldoManager::getSaldoDisponible($targetUserId, $tipo);
+
+            if ($tipoMembresiaUsuario !== $tipo && $saldoTipoDisponible < $horasTotales && !current_user_can('manage_options')) {
+                if ($permitirSinSaldo) {
+                    $sinSaldoParaCubrir = true;
+                } else {
+                    return $this->error(
+                        'puerto_membresia_no_coincide',
+                        sprintf(__('No cuentas con membresía (%s) ni créditos de paquete suficientes para esta modalidad.', 'puerto-core'), $tipo),
+                        403
+                    );
+                }
+            }
+
+            if ($tipoMembresiaUsuario === $tipo) {
+                $saldoId = null;
             }
 
             // R17: Capacidad vendible = 72 h/semana para consultorio completo
@@ -434,7 +541,7 @@ class ReservasController extends RestController
                      WHERE consultorio_id = %d
                        AND fecha_inicio < %s
                        AND fecha_fin > %s
-                       AND estado IN ('confirmada', 'consumida', 'pendiente_pago', 'bloqueada')
+                       AND estado IN ('confirmada', 'consumida', 'pendiente_pago', 'bloqueada', 'prebloqueado')
                      FOR UPDATE",
                     $consultorioId,
                     $fFinStr,
@@ -505,7 +612,25 @@ class ReservasController extends RestController
                     }
                 }
 
-                // D. Inserción atómica de la reserva confirmada (NO descuenta saldo aquí, R4 a T-24h)
+                // D. Determinar estado (prebloqueado si excede horizonte de 3 meses, pendiente_pago si no hay saldo)
+                $esFueraHorizonte = $fechaInicioIter > $horizonteMax;
+                $estadoReserva = $esFueraHorizonte
+                    ? 'prebloqueado'
+                    : ($sinSaldoParaCubrir ? 'pendiente_pago' : 'confirmada');
+
+                $saldoApartadoId = $saldoId;
+                $debeApartar = !$esFueraHorizonte && !$sinSaldoParaCubrir && !$sinConsumoSaldo && (
+                    in_array($tipo, ['hora', 'bloque'], true) ||
+                    (in_array($tipo, ['turno', 'completo'], true) && ($usuarioNegocio['tipo_membresia'] ?? 'prepago') !== $tipo && SaldoManager::getSaldoDisponible($targetUserId, $tipo) >= $duracionHoras)
+                );
+
+                if ($debeApartar) {
+                    $saldoApartadoId = SaldoManager::apartarSaldo($targetUserId, $duracionHoras, $tipo, $saldoId);
+                } elseif ($esFueraHorizonte || $sinSaldoParaCubrir) {
+                    $saldoApartadoId = null;
+                }
+
+                // E. Inserción atómica de la reserva (NO descuenta saldo definitivo aquí, R4 a T-24h)
                 $insertado = $wpdb->insert(
                     $tablaReservas,
                     [
@@ -514,8 +639,8 @@ class ReservasController extends RestController
                         'fecha_inicio'     => $fInicioStr,
                         'fecha_fin'        => $fFinStr,
                         'tipo'             => $tipo,
-                        'estado'           => 'confirmada',
-                        'saldo_id'         => $saldoId,
+                        'estado'           => $estadoReserva,
+                        'saldo_id'         => $saldoApartadoId,
                         'consumida_en'     => null,
                         'google_event_id'  => null,
                         'es_recurrente'    => $esRecurrente ? 1 : 0,
@@ -532,18 +657,16 @@ class ReservasController extends RestController
 
                 $nuevoId = (int) $wpdb->insert_id;
 
-                // NUEVO: Apartar (congelar) el saldo para que no se pueda usar dos veces
-                if (!$sinConsumoSaldo && in_array($tipo, ['hora', 'bloque'], true)) {
-                    $tablaSaldos = $wpdb->prefix . Constants::TABLE_SALDOS;
-                    // Sumamos las horas a "horas_apartadas" en el saldo del usuario
-                    $wpdb->query($wpdb->prepare(
-                        "UPDATE {$tablaSaldos} 
-                         SET horas_apartadas = horas_apartadas + %f 
-                         WHERE user_id = %d AND estado = 'vigente' 
-                         ORDER BY fecha_vencimiento ASC LIMIT 1",
-                        $duracionHoras,
-                        $targetUserId
-                    ));
+                // Si usó un permiso especial <24h, marcarlo como usado
+                if (!empty($permisoAprobadoId)) {
+                    $tablaPermisos = $wpdb->prefix . Constants::TABLE_PERMISOS_RESERVA;
+                    $wpdb->update(
+                        $tablaPermisos,
+                        ['estado' => 'usada', 'updated_at' => $ahoraMysql],
+                        ['id' => $permisoAprobadoId],
+                        ['%s', '%s'],
+                        ['%d']
+                    );
                 }
                 $reservasCreadas[] = [
                     'id'             => $nuevoId,
@@ -551,7 +674,7 @@ class ReservasController extends RestController
                     'fecha_inicio'   => $fInicioStr,
                     'fecha_fin'      => $fFinStr,
                     'tipo'           => $tipo,
-                    'estado'         => 'confirmada',
+                    'estado'         => $estadoReserva,
                     'serie_id'       => $serieId,
                 ];
 
@@ -579,13 +702,21 @@ class ReservasController extends RestController
             return $this->error('puerto_error_transaccion', $e->getMessage(), 500);
         }
 
+        $prebloqueadoCount = count(array_filter(
+            $reservasCreadas,
+            static fn(array $r): bool => ($r['estado'] ?? '') === 'prebloqueado'
+        ));
+
         $respuesta = [
-            'status'            => 'confirmada',
-            'mensaje'           => __('Reserva creada exitosamente. El saldo se debitará automáticamente 24 horas antes del inicio.', 'puerto-core'),
-            'total_reservas'    => count($reservasCreadas),
-            'es_recurrente'     => $esRecurrente,
-            'serie_id'          => $serieId,
-            'reservas'          => $esRecurrente ? $reservasCreadas : $reservasCreadas[0],
+            'status'             => $sinSaldoParaCubrir ? 'pendiente_pago' : 'confirmada',
+            'mensaje'            => $sinSaldoParaCubrir
+                ? __('Reserva apartada como pendiente de pago. Completa tu pago para asegurar tus sesiones.', 'puerto-core')
+                : __('Reserva creada exitosamente. El saldo se debitará automáticamente 24 horas antes del inicio.', 'puerto-core'),
+            'total_reservas'     => count($reservasCreadas),
+            'prebloqueado_count' => $prebloqueadoCount,
+            'es_recurrente'      => $esRecurrente,
+            'serie_id'           => $serieId,
+            'reservas'           => $esRecurrente ? $reservasCreadas : $reservasCreadas[0],
         ];
 
         return $this->success($respuesta, 201);

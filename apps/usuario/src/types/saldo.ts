@@ -3,6 +3,7 @@ export interface SaldoItem {
   producto_id: number;
   producto_nombre: string | null;
   producto_tipo: string | null;
+  es_semanal?: boolean;
   horas_compradas: number;
   horas_consumidas: number;
   horas_apartadas?: number;
@@ -19,12 +20,20 @@ export interface SaldosResumen {
   paquetes_vigentes_cantidad: number;
 }
 
+export interface SaldosPorTipo {
+  hora_suelta: number;
+  bloque: number;
+  turno: number;
+  consultorio_completo: number;
+}
+
 export interface SaldosResponse {
   horas_compradas: number;
   horas_apartadas: number;
   horas_consumidas: number;
   horas_disponibles: number;
   fecha_vencimiento: string | null;
+  por_tipo?: SaldosPorTipo;
   saldos?: SaldoItem[];
   resumen?: SaldosResumen;
 }

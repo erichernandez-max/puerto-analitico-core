@@ -5,6 +5,7 @@ import { fetchDisponibilidad } from '../api/disponibilidadApi';
 import {
   formatDateToYMD,
   getMondayOfWeek,
+  isSlotInPast,
 } from '../utils/dateUtils';
 import { validarBloqueHoras } from '../utils/reglasValidation';
 
@@ -22,6 +23,7 @@ interface DisponibilidadState {
   tipoReserva: TipoReserva;
   esRecurrente: boolean;
   semanasRecurrente: number;
+  esIndefinida: boolean;
   isLoading: boolean;
   error: string | null;
 
@@ -43,6 +45,7 @@ interface DisponibilidadState {
   setTipoReserva: (tipo: TipoReserva) => void;
   setEsRecurrente: (esRec: boolean) => void;
   setSemanasRecurrente: (semanas: number) => void;
+  setEsIndefinida: (esIndef: boolean) => void;
 
   toggleSlot: (slot: SlotDisponibilidad, consultorioId?: number) => void;
   limpiarSeleccion: () => void;
@@ -63,6 +66,7 @@ export const useDisponibilidadStore = create<DisponibilidadState>((set, get) => 
   tipoReserva: 'hora',
   esRecurrente: false,
   semanasRecurrente: 12,
+  esIndefinida: false,
   isLoading: false,
   error: null,
 
@@ -156,12 +160,16 @@ export const useDisponibilidadStore = create<DisponibilidadState>((set, get) => 
   },
 
   setSemanasRecurrente: (semanas: number) => {
-    const clamp = Math.max(4, Math.min(24, semanas));
+    const clamp = Math.max(4, Math.min(52, semanas));
     set({ semanasRecurrente: clamp });
   },
 
+  setEsIndefinida: (esIndef: boolean) => {
+    set({ esIndefinida: esIndef });
+  },
+
   toggleSlot: (slot: SlotDisponibilidad, consultorioId?: number) => {
-    if (!slot.disponible) return;
+    if (!slot.disponible || isSlotInPast(slot.fecha, slot.hora_inicio)) return;
 
     const { tipoReserva, slotsSeleccionados } = get();
 

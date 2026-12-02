@@ -3,7 +3,7 @@ import { MetricasResponse, ReservasPorConsultorio, ReservasSemana } from '../typ
 import { fetchMetricas } from '../api/adminApi';
 import { getPuertoConfig } from '../api/client';
 
-type AdminTab = 'dashboard' | 'usuarios' | 'bloqueos' | 'reservas' | 'configuracion';
+type AdminTab = 'dashboard' | 'usuarios' | 'bloqueos' | 'reservas' | 'pagos' | 'configuracion';
 
 interface AdminState {
   activeTab: AdminTab;

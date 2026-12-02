@@ -93,3 +93,14 @@ export function formatTimeRange(inicioStr: string, finStr: string): string {
   const hf = String(fin.getHours()).padStart(2, '0') + ':' + String(fin.getMinutes()).padStart(2, '0');
   return `${hi} - ${hf}`;
 }
+
+export function isSlotInPast(fecha: string, horaInicio: string): boolean {
+  const slotStart = parseDate(`${fecha} ${horaInicio}:00`);
+  return slotStart.getTime() <= Date.now();
+}
+
+export function isSlotWithin24Hours(fecha: string, horaInicio: string): boolean {
+  const slotStart = parseDate(`${fecha} ${horaInicio}:00`);
+  const diffMs = slotStart.getTime() - Date.now();
+  return diffMs > 0 && diffMs < 24 * 60 * 60 * 1000;
+}

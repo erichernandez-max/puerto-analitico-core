@@ -71,12 +71,38 @@ export const UsuariosTable: React.FC<Props> = ({ usuarios, isLoading, onAjustarS
                     {membresiaLabel[u.tipo_membresia] || u.tipo_membresia}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <span className={clsx(
-                      'font-bold',
-                      u.saldo_disponible > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-rose-400'
-                    )}>
-                      {u.saldo_disponible}h
-                    </span>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={clsx(
+                        'font-bold',
+                        u.saldo_disponible > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-rose-400'
+                      )}>
+                        {u.saldo_disponible}h total
+                      </span>
+                      {u.saldo_por_tipo && (
+                        <div className="flex flex-wrap justify-end gap-1 text-[10px] font-semibold">
+                          {(u.saldo_por_tipo.hora_suelta ?? 0) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              S:{u.saldo_por_tipo.hora_suelta}h
+                            </span>
+                          )}
+                          {(u.saldo_por_tipo.bloque ?? 0) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                              B:{u.saldo_por_tipo.bloque}h
+                            </span>
+                          )}
+                          {(u.saldo_por_tipo.turno ?? 0) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800">
+                              T:{u.saldo_por_tipo.turno}h
+                            </span>
+                          )}
+                          {(u.saldo_por_tipo.consultorio_completo ?? 0) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                              C:{u.saldo_por_tipo.consultorio_completo}h
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-center">
                     <span className={clsx('px-2.5 py-0.5 rounded-full text-xs font-medium', badge.cls)}>

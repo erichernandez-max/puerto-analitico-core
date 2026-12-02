@@ -1,3 +1,10 @@
+export interface SaldoPorTipo {
+  hora_suelta: number;
+  bloque: number;
+  turno: number;
+  consultorio_completo: number;
+}
+
 export interface UsuarioAdmin {
   id: number;
   nombre: string;
@@ -7,6 +14,7 @@ export interface UsuarioAdmin {
   fecha_alta: string;
   notas: string | null;
   saldo_disponible: number;
+  saldo_por_tipo?: SaldoPorTipo;
 }
 
 export interface NuevoUsuarioPayload {
@@ -22,6 +30,8 @@ export interface AjusteSaldoPayload {
   horas: number;
   tipo: 'compra' | 'consumo' | 'devolucion' | 'ajuste_admin' | 'expiracion';
   motivo: string;
+  tipo_credito?: 'hora_suelta' | 'bloque' | 'turno' | 'consultorio_completo';
+  producto_id?: number;
 }
 
 export interface CambiarEstadoPayload {
@@ -67,7 +77,7 @@ export interface ReservaAdmin {
   fecha_fin: string;
   duracion_horas: number;
   tipo: 'hora' | 'bloque' | 'turno' | 'completo';
-  estado: 'pendiente_pago' | 'confirmada' | 'consumida' | 'cancelada' | 'no_show' | 'liberada';
+  estado: 'pendiente_pago' | 'confirmada' | 'consumida' | 'cancelada' | 'no_show' | 'liberada' | 'prebloqueado';
   es_recurrente: boolean;
   serie_id: string | null;
   created_at: string;

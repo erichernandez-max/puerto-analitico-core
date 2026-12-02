@@ -284,7 +284,7 @@ export const MiAgenda: React.FC = () => {
 
   if (isLoading && proximasReservas.length === 0) {
     return (
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-8 border border-slate-200 dark:border-neutral-800 shadow-xs">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-8 border border-slate-200 dark:border-neutral-800">
         <Loader mensaje="Cargando tu agenda de reservas..." />
       </div>
     );
@@ -293,10 +293,10 @@ export const MiAgenda: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header de Mi Agenda con sincronización masiva */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-neutral-800 shadow-xs transition-colors">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-neutral-800 transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-neutral-800">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-neutral-800 text-white flex items-center justify-center shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-neutral-800 text-white flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
@@ -356,7 +356,7 @@ export const MiAgenda: React.FC = () => {
 
       {/* Lista Vertical de Próximas Reservas por Día */}
       {gruposPorDia.length === 0 ? (
-        <div className="bg-white dark:bg-neutral-900 rounded-2xl p-10 border border-slate-200 dark:border-neutral-800 shadow-xs text-center space-y-3">
+        <div className="bg-white dark:bg-neutral-900 rounded-2xl p-10 border border-slate-200 dark:border-neutral-800 text-center space-y-3">
           <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-400 dark:text-neutral-500 flex items-center justify-center mx-auto">
             <Calendar className="w-6 h-6" />
           </div>
@@ -409,13 +409,13 @@ export const MiAgenda: React.FC = () => {
                   return (
                     <div
                       key={r.id}
-                      className="bg-white dark:bg-neutral-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200 dark:border-neutral-800 shadow-xs hover:border-slate-300 dark:hover:border-neutral-700 transition-all space-y-3"
+                      className="bg-white dark:bg-neutral-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200 dark:border-neutral-800 hover:border-slate-300 dark:hover:border-neutral-700 transition-all space-y-3"
                     >
                       {/* Fila principal: Consultorio, horario y badges */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-neutral-800">
                         <div className="flex items-center space-x-3">
                           <span
-                            className="w-4 h-4 rounded-full shadow-xs flex-shrink-0"
+                            className="w-4 h-4 rounded-full flex-shrink-0"
                             style={{ backgroundColor: r.consultorio.color }}
                           />
                           <div>

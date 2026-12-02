@@ -32,6 +32,14 @@ class Reglas
         'horario_sab_inicio'        => '08:00',
         'horario_sab_fin'           => '17:00',
         'domingo_cerrado'           => '1',
+        'banco_nombre'              => '',
+        'banco_titular'             => 'Puerto Analítico',
+        'banco_clabe'               => '',
+        'stripe_enabled'            => '0',
+        'stripe_publishable_key'    => '',
+        'stripe_secret_key'         => '',
+        'stripe_webhook_secret'     => '',
+        'gdrive_webhook_url'        => '',
     ];
 
     /**
